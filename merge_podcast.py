@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """抓取四档播客源，合并成一条汇总 RSS，写入 podcasts.xml"""
-import re, html, os, urllib.request
+import re, html, os, time, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -46,10 +46,16 @@ def parse_date(it):
 def main():
     entries = []
     for name, url, cap in SOURCES:
-        try:
-            root = ET.fromstring(fetch(url))
-        except Exception as e:
-            print("跳过", name, "：", e)
+        root = None
+        for attempt in range(3):
+            try:
+                root = ET.fromstring(fetch(url))
+                break
+            except Exception as e:
+                print("抓取失败", name, "第", attempt + 1, "次：", e)
+                time.sleep(5 * (attempt + 1))
+        if root is None:
+            print("跳过", name)
             continue
         items = root.findall(".//item")[:cap]
         for it in items:
